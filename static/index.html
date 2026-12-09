@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#122c2a"><title>AirScope — Air quality intelligence</title>
+<link rel="stylesheet" href="/static/styles.css"><script src="/static/app.js" defer></script></head>
+<body>
+<aside class="sidebar">
+<a class="brand" href="#overview"><span class="brand-symbol">≈</span>AirScope<span class="brand-dot"></span></a>
+<div class="workspace"><span class="workspace-icon">IN</span><div>India workspace<small>Environmental intelligence</small></div><span class="chevron">⌄</span></div>
+<div class="nav-label">WORKSPACE</div>
+<nav aria-label="Main navigation">
+<a class="nav-link active" href="#overview" data-view="overview"><span>▦</span>Overview</a>
+<a class="nav-link" href="#analytics" data-view="analytics"><span>⌁</span>Pollutant analytics</a>
+<a class="nav-link" href="#prediction" data-view="prediction"><span>✧</span>AQI prediction<span class="nav-tag">ML</span></a>
+<a class="nav-link" href="#explorer" data-view="explorer"><span>▤</span>Data explorer</a>
+<a class="nav-link" href="#model" data-view="model"><span>◎</span>Model performance</a>
+</nav>
+<div class="sidebar-note"><div class="orb">✳</div><h3>Better data.<br>Clearer decisions.</h3><p>Explore the patterns behind the air we share.</p><a href="#prediction">Explore prediction <span>↗</span></a></div>
+<div class="sidebar-bottom"><span class="avatar">AQ</span><div>Air quality research<small>Historical analysis workspace</small></div></div>
+</aside>
+<div class="shell">
+<header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <b id="breadcrumb">Overview</b></div><div class="topbar-right"><span class="data-status"><i></i>Historical dataset</span><a href="/docs" target="_blank" rel="noopener" class="api-link">API docs ↗</a><span class="profile">AR</span></div></header>
+<main>
+<div id="global-error" class="error-banner" role="alert" hidden></div>
+<section class="page-heading"><div><div class="eyebrow">AIR QUALITY INTELLIGENCE</div><h1 id="page-title">A clearer view of your air.</h1><p id="page-description">Understand pollution patterns. Explore cities. Make data-informed decisions.</p></div><a id="export" class="button secondary" href="/api/export"><span>↓</span> Export data</a></section>
+<div class="filterbar"><div class="filter-fields"><label><span>Location</span><select id="city" aria-label="Filter by city"><option value="">All cities</option></select></label><label><span>Period</span><select id="year" aria-label="Filter by year"><option value="">All years</option></select></label><button id="reset-filters" class="text-button">Reset filters</button></div><span id="date-range" class="date-range">Loading dataset…</span></div>
+<div id="loading" role="status" class="loading"><span class="spinner"></span> Loading air quality intelligence…</div>
+<div id="dashboard-content" hidden>
+<section id="view-overview" class="view">
+<div class="section-caption"><span><i class="live-dot"></i> Historical overview</span><span id="record-caption"></span></div>
+<div id="kpis" class="kpi-grid"></div>
+<div class="overview-grid">
+<article class="card trend-card"><div class="card-heading"><div><h2>Air quality over time</h2><p>Monthly mean AQI across selected observations</p></div><span class="chip">Monthly</span></div><div id="trend-chart" class="chart-wrap"></div><div class="chart-footer"><span><i class="legend-dot teal"></i>Average AQI</span><span>Gaps indicate missing observations</span></div></article>
+<article class="card distribution-card"><div class="card-heading"><div><h2>Air quality breakdown</h2><p>Distribution of recorded AQI values</p></div><span class="more">◌</span></div><div id="distribution"></div></article>
+</div>
+<div class="lower-grid"><article class="card"><div class="card-heading"><div><h2>City comparison</h2><p>Ranked by mean AQI for the selected period</p></div><a href="#explorer" class="inline-link">Explore data ↗</a></div><div class="table-scroll"><table><thead><tr><th>City</th><th>Mean AQI</th><th>Classification</th><th>Records</th><th>Relative level</th></tr></thead><tbody id="city-table"></tbody></table></div></article>
+<article class="prediction-promo"><span class="promo-icon">✧</span><span class="eyebrow">FROM READINGS TO INSIGHT</span><h2>What does your<br>air look like?</h2><p>Turn pollutant concentrations into an AQI estimate with our trained machine learning model.</p><a href="#prediction" class="button light">Predict AQI <span>↗</span></a><div class="promo-foot"><i></i> Trained on historical Indian city data</div></article></div>
+</section>
+<section id="view-analytics" class="view" hidden><div class="section-caption">POLLUTANT CONCENTRATIONS <span>Observed values · missing readings excluded</span></div><div id="pollutant-cards" class="pollutant-grid"></div><div class="overview-grid"><article class="card"><div class="card-heading"><div><h2>Particulate matter trends</h2><p>Monthly mean concentration · µg/m³</p></div></div><div id="pollutant-chart" class="chart-wrap"></div><div class="chart-footer"><span><i class="legend-dot teal"></i>PM2.5</span><span><i class="legend-dot gold"></i>PM10</span></div></article><article class="card"><div class="card-heading"><div><h2>Relationship with AQI</h2><p>Pearson correlation · pairwise observed values</p></div></div><div id="correlations" class="correlations"></div><p class="card-note">Correlation describes association, not causation.</p></article></div></section>
+<section id="view-prediction" class="view" hidden>
+<div class="prediction-layout"><article class="card prediction-form-card"><div class="card-heading"><div><span class="eyebrow">POLLUTANT-BASED ESTIMATION</span><h2>Build your air quality scenario</h2><p>Enter six pollutant readings to estimate the corresponding AQI.</p></div><span class="form-symbol">✧</span></div>
+<form id="prediction-form"><div class="form-toolbar"><span>Pollutant concentrations</span><button type="button" id="use-means" class="text-button">Use filtered averages ↙</button></div><div id="prediction-fields" class="input-grid"></div><div class="form-info">Use concentrations in the units shown. This model estimates AQI from readings; it does not forecast a future date.</div><button type="submit" class="button primary" id="predict-button">Generate AQI prediction <span>↗</span></button><p id="prediction-error" class="form-error" role="alert" hidden></p></form></article>
+<article class="result-card" id="prediction-result" aria-live="polite"><div class="eyebrow">PREDICTION RESULT</div><div id="result-content"><div class="empty-result">◎</div><h2>Your next insight<br>starts here.</h2><p>Add pollutant readings and generate a prediction to see your estimated air quality index.</p></div></article></div>
+<div class="method-note"><span>ⓘ</span><p>The model learns from the supplied 2015–2020 dataset. Estimates are exploratory and may differ from an official AQI calculation. <a href="#model">View validation and methodology ↗</a></p></div>
+</section>
+<section id="view-explorer" class="view" hidden><article class="card"><div class="card-heading"><div><h2>Observation explorer</h2><p>Daily city readings from the original dataset · newest first</p></div><span class="chip" id="explorer-total"></span></div><div class="table-scroll"><table class="observation-table"><thead><tr><th>Date</th><th>City</th><th>AQI</th><th>PM2.5</th><th>PM10</th><th>NO₂</th><th>CO</th><th>SO₂</th><th>O₃</th></tr></thead><tbody id="observations"></tbody></table></div><div class="pagination"><span>CO in mg/m³; other concentrations in µg/m³. — = missing.</span><div><button id="previous" class="button secondary">← Previous</button><span id="page-count"></span><button id="next" class="button secondary">Next →</button></div></div></article></section>
+<section id="view-model" class="view" hidden><div id="model-metrics" class="kpi-grid"></div><article class="card methodology"><div class="eyebrow">TRANSPARENT BY DESIGN</div><h2>How the prediction works</h2><div id="model-details"></div></article></section>
+</div>
+<footer><span><b>AirScope</b> <span class="footer-separator">/</span> Environmental intelligence</span><span id="footer-source">Source: city_day.csv · Historical research dataset</span></footer>
+</main>
+</div>
+</body></html>

@@ -1,0 +1,841 @@
+\documentclass[12pt, a4paper, oneside]{report}
+
+% -------------------------------------------------
+% Packages
+% -------------------------------------------------
+\usepackage[top=1in, bottom=1in, left=1in, right=1in]{geometry}
+\usepackage{amsmath, amssymb}   % equations, bmatrix, \operatorname
+\usepackage{graphicx}           % \includegraphics
+\usepackage{booktabs}           % \toprule, \midrule, \bottomrule
+\usepackage{float}              % [H] float placement
+
+\usepackage[hidelinks]{hyperref}% clickable index, \url (load last)
+
+\renewcommand{\arraystretch}{1.2}
+
+\begin{document}
+
+% -------------------------------------------------
+% Title page
+% -------------------------------------------------
+\begin{titlepage}
+    \begin{flushright}
+        \textbf{\large 221TCS003}
+    \end{flushright}
+
+    \vspace*{0.5cm}
+
+    \begin{center}
+        \textbf{\Large A Mathematical and Statistical Approach to \\
+        Crop Yield Prediction Using Regression Models} \\[0.4cm]
+        \textbf{\large Mathematical Foundations for Data Science} \\[0.8cm]
+        \textbf{\large MICRO PROJECT REPORT} \\[1cm]
+
+        Submitted by, \\[0.5cm]
+        \textbf{\large FEBA ROY} \\[0.2cm]
+        \textbf{\large KTE26CSDC09} \\[1cm]
+
+        to \\[0.3cm]
+        the \textbf{APJ Abdul Kalam Technological University} \\[0.3cm]
+        in partial fulfilment of the requirements for the award of the Degree \\[0.3cm]
+        of \\[0.3cm]
+        \textbf{\large Master of Technology} \\[0.3cm]
+        in \\[0.3cm]
+        \textbf{\large Data Science} \\[0.8cm]
+
+        \IfFileExists{logo.jpeg}{\includegraphics[width=4cm]{logo.jpeg}\\[0.8cm]}{}
+
+        \textbf{\large Department of Mechanical Engineering} \\[0.2cm]
+        \textbf{\large Rajiv Gandhi Institute of Technology} \\[0.2cm]
+        \textbf{\large Government Engineering College Kottayam} \\[0.5cm]
+
+        \textbf{\large December 2026}
+    \end{center}
+\end{titlepage}
+
+% -------------------------------------------------
+% Index (generated automatically, so chapter titles
+% and page numbers always match the report)
+% -------------------------------------------------
+\pagenumbering{roman}
+\renewcommand{\contentsname}{\hfill\bfseries INDEX\hfill}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+% -------------------------------------------------
+% Chapter 1
+% -------------------------------------------------
+\chapter{Introduction}
+
+\section{Background}
+Agricultural planning often depends on estimating the expected production
+of crops. Crop yield is affected by environmental conditions, geographical
+factors and agricultural inputs. Historical records containing these
+variables can be analysed to identify patterns and build predictive models.
+
+Data science combines mathematical reasoning, statistical analysis and
+computational methods to extract useful information from data. In this
+project, named \emph{AgriPredict AI}, crop-yield prediction is treated as
+a supervised regression problem. The mathematical foundations behind the
+data representation, statistical analysis, regression equations and
+optimization procedures are examined alongside the software
+implementation.
+
+\section{Problem Statement}
+The project addresses the problem of estimating crop yield, measured in
+hectograms per hectare (hg/ha), using the observation year, crop type,
+country or region, average annual rainfall, average temperature and
+pesticide usage. It also provides a common evaluation setting for comparing
+five regression algorithms.
+
+\section{Objectives}
+\begin{itemize}
+    \item Represent the crop-yield dataset using mathematical and statistical
+    concepts relevant to data science.
+    \item Examine numerical and categorical variables through data
+    preprocessing and exploratory analysis.
+    \item Quantify variation in the numerical predictors using singular value decomposition.
+    \item Explain the mathematical formulation of regression models used
+    for crop-yield estimation.
+    \item Implement Batch Gradient Descent using NumPy and study its
+    derivative-based parameter updates.
+    \item Compare five regression models using common evaluation metrics.
+    \item Develop a Flask-based interface for data exploration, prediction
+    and model comparison.
+\end{itemize}
+
+\section{Scope}
+The application is an educational and exploratory prototype. It estimates
+yield from patterns represented in the supplied historical dataset. Its
+predictions should not be interpreted as agronomic recommendations or
+guarantees of future production. The reported evaluation is based on a
+random train-test split and does not establish performance on unseen future
+years or entirely new geographical regions.
+
+% -------------------------------------------------
+% Chapter 2
+% -------------------------------------------------
+\chapter{Mathematical Foundations}
+
+This chapter describes the mathematical concepts that support the
+representation, analysis and prediction tasks in AgriPredict AI. Standard
+treatments of these topics can be found in~\cite{strang,deisenroth,hastie}.
+
+\section{Linear Algebra and Data Representation}
+A dataset can be represented as a matrix in which each row corresponds to
+an observation and each column corresponds to a feature. Let $m$ denote
+the number of observations and $p$ the number of transformed features.
+The feature matrix is
+
+\begin{equation}
+X =
+\begin{bmatrix}
+x_{11} & x_{12} & \cdots & x_{1p}\\
+x_{21} & x_{22} & \cdots & x_{2p}\\
+\vdots & \vdots & \ddots & \vdots\\
+x_{m1} & x_{m2} & \cdots & x_{mp}
+\end{bmatrix}
+\in \mathbb{R}^{m\times p}.
+\end{equation}
+
+The target vector contains the observed crop yields:
+
+\begin{equation}
+\mathbf{y} =
+\begin{bmatrix}
+y_1 & y_2 & \cdots & y_m
+\end{bmatrix}^{\mathsf T}.
+\end{equation}
+
+For a linear regression model, predictions can be written compactly as
+
+\begin{equation}
+\hat{\mathbf{y}} = X\mathbf{w}+b\mathbf{1},
+\end{equation}
+
+where $\mathbf{w}$ is the vector of model coefficients, $b$ is the
+intercept and $\mathbf{1}$ is a vector of ones. This matrix representation
+allows the model to calculate predictions for many observations in a
+single operation.
+
+\section{Descriptive Statistics}
+Descriptive statistics summarize the distribution of numerical variables.
+For observations $x_1,x_2,\ldots,x_n$, the arithmetic mean is
+
+\begin{equation}
+\bar{x}=\frac{1}{n}\sum_{i=1}^{n}x_i.
+\end{equation}
+
+The mean represents the central value of the observations. The population
+variance is
+
+\begin{equation}
+\sigma^2=\frac{1}{n}\sum_{i=1}^{n}(x_i-\bar{x})^2,
+\end{equation}
+
+and the population standard deviation is
+
+\begin{equation}
+\sigma=\sqrt{\sigma^2}.
+\end{equation}
+
+Variance and standard deviation describe the spread of observations around
+the mean. In practical dataset analysis, these measures can be calculated
+for variables such as rainfall, temperature, pesticide usage and crop yield.
+The report does not assume specific descriptive-statistic values unless
+they are produced by the actual dataset analysis.
+
+\section{Covariance and Correlation}
+Covariance describes how two variables vary together. For two variables
+$X$ and $Y$, the sample covariance is
+
+\begin{equation}
+\operatorname{Cov}(X,Y)=
+\frac{1}{n-1}\sum_{i=1}^{n}(x_i-\bar{x})(y_i-\bar{y}).
+\end{equation}
+
+Pearson's correlation coefficient standardizes covariance:
+
+\begin{equation}
+r_{XY}=
+\frac{\operatorname{Cov}(X,Y)}{s_Xs_Y},
+\end{equation}
+
+where $s_X$ and $s_Y$ are the sample standard deviations. The coefficient
+lies between $-1$ and $+1$. A positive value indicates a positive linear
+association, a negative value indicates a negative linear association,
+and a value near zero indicates a weak linear association.
+
+Correlation is useful for exploring relationships between crop yield and
+numerical predictors. However, correlation alone does not establish that
+one variable causes changes in another.
+
+\section{Feature Scaling}
+Numerical variables may have different units and ranges. Standardization
+transforms a numerical feature using its training-set mean and standard
+deviation:
+
+\begin{equation}
+z_i=\frac{x_i-\mu_{\mathrm{train}}}{\sigma_{\mathrm{train}}},
+\end{equation}
+
+where $\mu_{\mathrm{train}}$ and $\sigma_{\mathrm{train}}$ are calculated
+from the training data. The same values are then used to transform the
+test data and future prediction inputs. This prevents information from
+the test partition from influencing the preprocessing parameters.
+
+\section{Singular Value Decomposition}
+Let $Z\in\mathbb{R}^{n\times4}$ contain the standardized training values
+of year, rainfall, temperature and pesticide use. Scaling gives each column
+equal variance despite differences in measurement units. The thin singular
+value decomposition (SVD) factors this matrix as
+\begin{equation}
+Z=U\Sigma V^{\mathsf T},\qquad \Sigma=\operatorname{diag}(s_1,s_2,s_3,s_4).
+\end{equation}
+The columns of $V$ are orthogonal directions in predictor space. Projecting
+records onto these directions gives the principal components. Since $Z$
+is centered, its sample covariance matrix has the eigendecomposition
+\begin{equation}
+C=\frac{Z^{\mathsf T}Z}{n-1}
+=V\frac{\Sigma^2}{n-1}V^{\mathsf T}.
+\end{equation}
+The eigenvalue for component $j$ is $\lambda_j=s_j^2/(n-1)$, so its
+share of input variance is $s_j^2/\sum_{k=1}^4 s_k^2$. The application
+uses NumPy to compute the singular values on the training split. Each
+yield model retains its original features for prediction.
+
+\section{Categorical Encoding}
+The variables \texttt{Area} and \texttt{Item} are categorical. One-hot
+encoding represents each category using a binary indicator. For example,
+a categorical variable with three possible categories can be represented
+by the vectors
+
+\[
+A=(1,0,0),\qquad B=(0,1,0),\qquad C=(0,0,1).
+\]
+
+This representation allows categorical information to be supplied to
+regression algorithms that operate on numerical input features. The
+implementation uses one-hot encoding and is configured to ignore
+previously unseen categories during transformation.
+
+\section{Probability and Prediction Error}
+A regression model produces an estimate $\hat{y}$ of an observed target
+$y$. The residual or prediction error is
+
+\begin{equation}
+e_i=y_i-\hat{y}_i.
+\end{equation}
+
+Residuals describe the differences between observed and predicted yields.
+Their distribution can be examined to understand whether prediction
+errors are generally small, large, positive or negative. A probabilistic
+interpretation may represent an observation as
+
+\begin{equation}
+Y=f(X)+\varepsilon,
+\end{equation}
+
+where $f(X)$ represents the systematic relationship learned by the model
+and $\varepsilon$ represents unexplained variation. This formulation
+provides a conceptual way to distinguish modelled patterns from variation
+not captured by the available features. The current application does not
+produce calibrated prediction intervals.
+
+\section{Calculus and Optimization}
+Many regression algorithms estimate parameters by minimizing an objective
+function. Calculus provides derivatives that indicate how the objective
+changes when a parameter changes.
+
+For a differentiable objective $J(w)$, a stationary point satisfies
+
+\begin{equation}
+\frac{dJ}{dw}=0.
+\end{equation}
+
+For multiple parameters, the corresponding quantity is the gradient:
+
+\begin{equation}
+\nabla_{\mathbf{w}}J=
+\begin{bmatrix}
+\dfrac{\partial J}{\partial w_1}\\[2mm]
+\dfrac{\partial J}{\partial w_2}\\
+\vdots\\
+\dfrac{\partial J}{\partial w_p}
+\end{bmatrix}.
+\end{equation}
+
+Gradient-based optimization updates parameters in the direction opposite
+to the gradient, aiming to reduce the objective value~\cite{ruder}.
+
+% -------------------------------------------------
+% Chapter 3
+% -------------------------------------------------
+\chapter{Dataset and Statistical Analysis}
+
+\section{Dataset Description}
+The project uses \texttt{data/yield\_df.csv}, a publicly available
+crop-yield dataset distributed through Kaggle~\cite{kaggle} and described
+as being compiled from FAO~\cite{faostat} and World Bank~\cite{worldbank}
+sources. The documented dataset contains 28,242 observations covering the
+period 1990--2013, 10 crop types and 101 countries or regions. The
+original file contains an index-like \texttt{Unnamed: 0} column; the
+modelling process uses six predictors and one target variable.
+
+\begin{table}[H]
+\centering
+\caption{Variables used by the prediction system}
+\begin{tabular}{p{0.28\textwidth}p{0.62\textwidth}}
+\toprule
+\textbf{Variable} & \textbf{Role and description}\\
+\midrule
+Year & Numerical predictor; observation year\\
+Area & Categorical predictor; country or region\\
+Item & Categorical predictor; crop type\\
+Average rainfall & Numerical predictor; average rainfall in mm per year\\
+Average temperature & Numerical predictor; average temperature in degrees Celsius\\
+Pesticides & Numerical predictor; pesticide usage in tonnes\\
+Yield & Target variable; crop yield in hg/ha\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Data Preparation}
+The processor separates the predictors into numerical and categorical
+groups. Numerical predictors are Year, average rainfall, average
+temperature and pesticide usage. Categorical predictors are Area and
+Item. The target variable is Yield.
+
+The dataset is divided into training and test partitions using an 80:20
+split with \texttt{random\_state=42}. Numerical variables are standardized,
+and categorical variables are one-hot encoded using Scikit-learn
+utilities~\cite{sklearn}. The preprocessing transformations are fitted
+using only the training partition and then applied to the test partition.
+This ordering helps prevent data leakage from the test set into the fitted
+preprocessing parameters.
+
+For Polynomial Regression, degree-two polynomial expansion is applied
+to numerical features while the encoded categorical features are retained.
+
+\section{Exploratory Data Analysis}
+Exploratory data analysis is used to inspect the dataset before and
+alongside model development. The web application provides:
+\begin{itemize}
+    \item crop-wise yield summaries;
+    \item rainfall-versus-yield scatter plots;
+    \item temperature-versus-yield scatter plots; and
+    \item year-wise yield trends.
+\end{itemize}
+
+These visualizations help identify patterns, variation and possible
+relationships among the variables. They are exploratory views and do not
+establish causal relationships. The interpretation of each chart should
+consider the scale, distribution and coverage of the underlying data.
+
+% -------------------------------------------------
+% Chapter 4
+% -------------------------------------------------
+\chapter{Mathematical Modelling and Methodology}
+
+\section{Regression as a Supervised Learning Problem}
+The project is a supervised regression task because the dataset contains
+input features together with a continuous target variable~\cite{james}.
+Given an input vector $\mathbf{x}$, the objective is to estimate crop
+yield using a function $f$:
+
+\begin{equation}
+\hat{y}=f(\mathbf{x}).
+\end{equation}
+
+The model learns its parameters from the training observations and is
+evaluated on the held-out test observations.
+
+\section{Linear Regression}
+Linear Regression models the target as a linear combination of the input
+features:
+
+\begin{equation}
+\hat{y}_i=b+\sum_{j=1}^{p}w_jx_{ij}.
+\end{equation}
+
+The coefficients $w_j$ represent the contribution assigned by the model
+to the corresponding transformed feature, while $b$ is the intercept.
+Ordinary least squares estimates the parameters by minimizing the mean
+of the squared residuals (equivalently, the sum of squared residuals):
+
+\begin{equation}
+J(\mathbf{w},b)=
+\frac{1}{m}\sum_{i=1}^{m}
+\left(y_i-\left(\mathbf{w}^{\mathsf T}\mathbf{x}_i+b\right)\right)^2.
+\end{equation}
+
+\section{Batch Gradient Descent}
+Batch Gradient Descent is an iterative optimization algorithm~\cite{ruder}.
+In this project, it is implemented manually using NumPy~\cite{numpy} for a
+linear regression model. For $m$ observations, the prediction for
+observation $i$ is
+
+\begin{equation}
+\hat{y}^{(i)}=\mathbf{w}^{\mathsf T}\mathbf{x}^{(i)}+b.
+\end{equation}
+
+The mean squared error objective is
+
+\begin{equation}
+J(\mathbf{w},b)=
+\frac{1}{m}\sum_{i=1}^{m}
+\left(\hat{y}^{(i)}-y^{(i)}\right)^2.
+\end{equation}
+
+The partial derivative with respect to coefficient $w_j$ is
+
+\begin{equation}
+\frac{\partial J}{\partial w_j}
+=
+\frac{2}{m}\sum_{i=1}^{m}
+\left(\hat{y}^{(i)}-y^{(i)}\right)x_j^{(i)},
+\end{equation}
+
+and the derivative with respect to the intercept is
+
+\begin{equation}
+\frac{\partial J}{\partial b}
+=
+\frac{2}{m}\sum_{i=1}^{m}
+\left(\hat{y}^{(i)}-y^{(i)}\right).
+\end{equation}
+
+The parameter updates are
+
+\begin{equation}
+w_j \leftarrow w_j-\eta\frac{\partial J}{\partial w_j},
+\qquad
+b \leftarrow b-\eta\frac{\partial J}{\partial b},
+\end{equation}
+
+where $\eta$ is the learning rate. Since the full training batch is used
+to calculate the gradients at each iteration, the method is called
+Batch Gradient Descent. The documented implementation initializes
+weights and bias to zero and uses 1,000 iterations with a learning rate
+of 0.1. The Models page plots training MSE recorded before each parameter update.
+At updates 1, 100, 500 and 1,000, the recorded MSE was respectively
+$13.15$, $2.37$, $1.97$ and $1.86$ billion $(\mathrm{hg/ha})^2$.
+Most of the observed decrease occurred in the first hundred updates.
+
+\section{Polynomial Regression}
+Polynomial Regression extends a linear model by introducing polynomial
+combinations of numerical input features. For a single feature $x$, a
+degree-two model can be written as
+
+\begin{equation}
+\hat{y}=b+w_1x+w_2x^2.
+\end{equation}
+
+For multiple numerical features, polynomial expansion can also introduce
+interaction terms. The resulting expanded features are supplied to a
+linear estimator. This allows the model to represent certain nonlinear
+relationships while remaining linear in its fitted coefficients.
+
+\section{Ridge Regression}
+Ridge Regression adds an $L_2$ penalty to the least-squares objective
+\cite{hoerl}. Using the formulation adopted by Scikit-learn~\cite{sklearn},
+its objective function is
+
+\begin{equation}
+J(\mathbf{w},b)=
+\sum_{i=1}^{m}
+\left(y_i-\mathbf{w}^{\mathsf T}\mathbf{x}_i-b\right)^2
++\alpha\sum_{j=1}^{p}w_j^2,
+\end{equation}
+
+where $\alpha \ge 0$ controls the strength of regularization. The penalty
+discourages excessively large coefficient values; the intercept $b$ is not
+penalized. In the implementation, Ridge Regression uses $\alpha=1.0$.
+
+\section{Random Forest Regression}
+Random Forest Regression~\cite{breiman} is an ensemble method that combines
+predictions from multiple decision trees. If $T$ trees produce predictions
+$f_1(\mathbf{x}),f_2(\mathbf{x}),\ldots,f_T(\mathbf{x})$, the regression
+prediction is their average:
+
+\begin{equation}
+\hat{y}(\mathbf{x})=
+\frac{1}{T}\sum_{t=1}^{T}f_t(\mathbf{x}).
+\end{equation}
+
+Averaging the outputs of multiple trees can reduce the instability of
+individual tree predictions. The project uses an ensemble of 100 trees
+with random state 42.
+
+\section{Model Configuration}
+The five models are trained and evaluated using the same train-test
+partition.
+
+\begin{table}[H]
+\centering
+\caption{Regression models used in the project}
+\begin{tabular}{p{0.32\textwidth}p{0.58\textwidth}}
+\toprule
+\textbf{Model} & \textbf{Configuration}\\
+\midrule
+Linear Regression & Ordinary least-squares regression\\
+Batch Gradient Descent & NumPy implementation; 1,000 iterations; learning rate 0.1\\
+Polynomial Regression & Degree-two polynomial expansion of numerical features\\
+Ridge Regression & $L_2$ regularization with $\alpha=1.0$\\
+Random Forest Regression & 100 trees; random state 42; parallel execution enabled\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Evaluation Metrics}
+The models are evaluated on the same held-out test observations. Mean
+Absolute Error measures the average absolute difference between actual
+and predicted values:
+
+\begin{equation}
+\mathrm{MAE}=
+\frac{1}{n}\sum_{i=1}^{n}|y_i-\hat{y}_i|.
+\end{equation}
+
+Mean Squared Error gives greater weight to larger errors:
+
+\begin{equation}
+\mathrm{MSE}=
+\frac{1}{n}\sum_{i=1}^{n}(y_i-\hat{y}_i)^2.
+\end{equation}
+
+Root Mean Squared Error is the square root of MSE:
+
+\begin{equation}
+\mathrm{RMSE}=
+\sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i-\hat{y}_i)^2}.
+\end{equation}
+
+The coefficient of determination is
+
+\begin{equation}
+R^2=
+1-\frac{\sum_{i=1}^{n}(y_i-\hat{y}_i)^2}
+{\sum_{i=1}^{n}(y_i-\bar{y})^2}.
+\end{equation}
+
+Lower MAE and RMSE values indicate smaller prediction errors. A higher
+$R^2$ indicates that the model explains a larger proportion of the
+variation in the test targets relative to a mean-target baseline.
+$R^2$ should be interpreted together with the error measures and the
+evaluation design.
+
+% -------------------------------------------------
+% Chapter 5
+% -------------------------------------------------
+\chapter{System Design and Implementation}
+
+\section{System Architecture}
+AgriPredict AI uses a browser-to-Flask client-server structure. The
+frontend uses Jinja2 templates and JavaScript to render the interface
+and communicate with Flask routes. The machine-learning module handles
+data loading, preprocessing, model training, evaluation, prediction and
+serialization. The CSV file acts as the data source; the prototype does
+not use a database.
+
+\begin{table}[H]
+\centering
+\caption{Main implementation components}
+\begin{tabular}{p{0.30\textwidth}p{0.60\textwidth}}
+\toprule
+\textbf{Component} & \textbf{Responsibility}\\
+\midrule
+\texttt{app.py} & Flask pages, JSON APIs and startup initialization\\
+\texttt{ml\_model.py} & Data processing, model training, evaluation and inference\\
+\texttt{templates/} & Dashboard, analysis, prediction, comparison and about pages\\
+\texttt{static/} & CSS styling and JavaScript utilities\\
+\texttt{data/} & Historical crop-yield CSV dataset\\
+\texttt{models/} & Serialized models and preprocessing objects\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Application Features}
+\begin{itemize}
+\item \textbf{Overview} shows dataset coverage and average yield by year.
+\item \textbf{Analysis} shows the SVD table and the crop, rainfall, temperature and year charts.
+\item \textbf{Prediction} accepts six inputs and a model selection, then displays estimated yield in hg/ha.
+\item \textbf{Models} compares held-out performance in a table and plots the training loss for Batch Gradient Descent.
+\item \textbf{About} describes the dataset and links to its source.
+\end{itemize}
+
+\section{Prediction and Model Persistence}
+At startup, the application loads the dataset and reconstructs the
+preprocessing pipeline. If saved model artifacts are available, they are
+loaded; otherwise, the estimators are trained and serialized. For a
+prediction request, the selected model receives input transformed using
+the saved preprocessing pipeline. Joblib~\cite{joblib} artifacts are
+stored in the \texttt{models/} directory. Pickle-based artifacts should
+only be loaded from trusted sources.
+
+\section{Technology Stack}
+The backend uses Python and Flask~\cite{flask}. Pandas~\cite{pandas} and
+NumPy~\cite{numpy} support data handling and numerical computation.
+Scikit-learn~\cite{sklearn} provides preprocessing utilities and the
+regression estimators. Joblib is used to persist fitted objects. HTML,
+CSS, JavaScript, Jinja2 and Plotly.js~\cite{plotly} support the web
+interface and visualizations.
+
+% -------------------------------------------------
+% Chapter 6
+% -------------------------------------------------
+\chapter{Results and Mathematical Interpretation}
+
+\section{Observed Test Results}
+
+The application evaluated the saved models on 5,649 held-out observations.
+The random split with seed 42 assigned the other 22,593 rows to training.
+Table~\ref{tab:test} reports the resulting scores.
+
+\begin{table}[H]
+\centering
+\caption{Performance on the common test set. Both errors are in hg/ha.}
+\label{tab:test}
+\begin{tabular}{lrrr}
+\toprule
+Model & MAE & RMSE & $R^2$\\
+\midrule
+Linear Regression & 29,583.08 & 42,144.58 & 0.7551\\
+Batch Gradient Descent & 29,248.06 & 43,136.68 & 0.7435\\
+Polynomial Regression & 29,661.28 & 42,134.53 & 0.7553\\
+Ridge Regression & 29,541.99 & 42,142.86 & 0.7552\\
+Random Forest Regression & 3,481.33 & 9,470.87 & 0.9876\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Variation in the Numerical Predictors}
+\begin{table}[H]
+\centering
+\caption{SVD of the four standardized numerical training inputs.}
+\label{tab:svd}
+\begin{tabular}{lrrr}
+\toprule
+Component & Singular value & Variance share & Cumulative share\\
+\midrule
+PC 1 & 177.23 & 34.8\% & 34.8\%\\
+PC 2 & 157.17 & 27.3\% & 62.1\%\\
+PC 3 & 140.72 & 21.9\% & 84.0\%\\
+PC 4 & 120.24 & 16.0\% & 100.0\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+A projection onto the first two directions would retain 62.1\% of the
+variation across the four inputs (Table~\ref{tab:svd}). The remaining
+two directions account for 37.9\%. These shares describe how the input
+observations vary. The $R^2$ values in Table~\ref{tab:test} measure how
+closely predicted yields match the observed test yields.
+
+\section{Worked Prediction}
+For an illustrative maize scenario in India in 2013, the inputs were
+1,100~mm of annual rainfall, an average temperature of
+$25\,^{\circ}\mathrm{C}$ and 100~tonnes of pesticide use. Random Forest
+Regression returned $20{,}317.37$~hg/ha. Dividing by 10,000 converts
+this estimate to approximately $2.03$~t/ha.
+
+\section{Interpretation of Results}
+
+Random Forest Regression has the lowest reported MAE and RMSE and the
+highest reported $R^2$ among the five models. This indicates that, on
+the documented random test split, its predictions are substantially
+closer to the observed target values than those of the other evaluated
+models.
+
+The four linear-based approaches have broadly similar reported results.
+Batch Gradient Descent achieves performance comparable to Linear
+Regression, while also demonstrating how derivatives and iterative
+optimization can be used to estimate model parameters. Polynomial
+Regression and Ridge Regression provide two different extensions to
+the basic linear model: polynomial feature expansion and coefficient
+regularization respectively.
+
+The Random Forest result is consistent with the possibility that
+tree-based ensembles capture nonlinear patterns and feature interactions
+in the dataset more effectively than the tested linear approaches.
+However, the reported metrics alone do not identify which individual
+features are responsible for the performance difference.
+
+\section{Limitations of the Evaluation}
+The evaluation uses a record-based random split. Consequently, related
+observations from the same countries, crop types or time periods may
+appear in both training and test partitions. This does not directly
+measure performance on entirely new regions or future years. A temporal
+split or a grouped split by country or region would provide a more
+demanding assessment of generalization~\cite{roberts}.
+
+The forest's test MAE of 3,481.33~hg/ha corresponds to an average absolute
+error of about 0.35~t/ha. Individual errors vary, so this average cannot
+serve as a prediction interval for the maize scenario.
+
+% -------------------------------------------------
+% Chapter 7
+% -------------------------------------------------
+\chapter{Conclusion and Future Scope}
+
+\section{Conclusion}
+AgriPredict AI demonstrates how mathematical and statistical concepts
+are applied in a practical data science workflow for crop-yield
+estimation. The dataset is represented using numerical feature matrices
+and categorical encodings. The first two principal components retain
+62.1\% of the variance among the standardized numerical training inputs.
+Descriptive statistics and correlation
+provide tools for examining the data, while regression models map the
+input features to a continuous yield estimate.
+
+The project also illustrates the role of calculus and optimization
+through the NumPy implementation of Batch Gradient Descent. The
+mathematical objectives of Linear Regression and Ridge Regression,
+the feature expansion used in Polynomial Regression and the averaging
+principle behind Random Forest Regression provide different approaches
+to modelling the relationship between agricultural inputs and yield.
+
+On the documented test split, Random Forest Regression achieves the
+strongest reported performance. The Flask application connects the
+models to an interactive interface for data exploration, prediction
+and comparison. Further validation is required before treating the
+prototype as a reliable real-world forecasting system.
+
+\section{Future Scope}
+The following improvements can be considered:
+\begin{enumerate}
+    \item Perform temporal validation by training on earlier years and
+    testing on later years.
+    \item Perform country- or region-grouped validation to examine
+    generalization to unseen locations.
+
+
+    \item Add residual analysis and suitable prediction-uncertainty
+    estimates.
+    \item Conduct systematic hyperparameter tuning and compare the
+    resulting models.
+    \item Add data-quality checks and automated tests for the model,
+    preprocessing pipeline and application routes.
+
+
+\end{enumerate}
+
+\begin{thebibliography}{99}
+\setlength{\itemsep}{0.6em}
+
+\bibitem{kaggle}
+Kaggle, ``Crop Yield Prediction Dataset'' (file \texttt{yield\_df.csv}),
+dataset published by user \texttt{patelris}. Available:
+\url{https://www.kaggle.com/datasets/patelris/crop-yield-prediction-dataset}
+
+\bibitem{faostat}
+Food and Agriculture Organization of the United Nations, \emph{FAOSTAT
+Statistical Database}. Available: \url{https://www.fao.org/faostat}
+
+\bibitem{worldbank}
+World Bank Group, \emph{World Bank Open Data}. Available:
+\url{https://data.worldbank.org}
+
+\bibitem{strang}
+G.~Strang, \emph{Introduction to Linear Algebra}, 5th~ed.
+Wellesley, MA, USA: Wellesley-Cambridge Press, 2016.
+
+\bibitem{deisenroth}
+M.~P. Deisenroth, A.~A. Faisal and C.~S. Ong, \emph{Mathematics for
+Machine Learning}. Cambridge, U.K.: Cambridge University Press, 2020.
+
+\bibitem{hastie}
+T.~Hastie, R.~Tibshirani and J.~Friedman, \emph{The Elements of
+Statistical Learning: Data Mining, Inference, and Prediction}, 2nd~ed.
+New York, NY, USA: Springer, 2009.
+
+\bibitem{james}
+G.~James, D.~Witten, T.~Hastie and R.~Tibshirani, \emph{An Introduction
+to Statistical Learning with Applications in R}, 2nd~ed. New York, NY,
+USA: Springer, 2021.
+
+\bibitem{ruder}
+S.~Ruder, ``An overview of gradient descent optimization algorithms,''
+arXiv:1609.04747, 2016.
+
+\bibitem{hoerl}
+A.~E. Hoerl and R.~W. Kennard, ``Ridge regression: Biased estimation for
+nonorthogonal problems,'' \emph{Technometrics}, vol.~12, no.~1,
+pp.~55--67, 1970.
+
+\bibitem{breiman}
+L.~Breiman, ``Random forests,'' \emph{Machine Learning}, vol.~45, no.~1,
+pp.~5--32, 2001.
+
+\bibitem{roberts}
+D.~R. Roberts \emph{et al.}, ``Cross-validation strategies for data with
+temporal, spatial, hierarchical, or phylogenetic structure,''
+\emph{Ecography}, vol.~40, no.~8, pp.~913--929, 2017.
+
+\bibitem{sklearn}
+F.~Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,''
+\emph{Journal of Machine Learning Research}, vol.~12, pp.~2825--2830, 2011.
+
+\bibitem{numpy}
+C.~R. Harris \emph{et al.}, ``Array programming with NumPy,''
+\emph{Nature}, vol.~585, pp.~357--362, 2020.
+
+\bibitem{pandas}
+W.~McKinney, ``Data structures for statistical computing in Python,'' in
+\emph{Proc. 9th Python in Science Conf.}, 2010, pp.~56--61.
+
+\bibitem{flask}
+Pallets Projects, \emph{Flask Documentation}. Available:
+\url{https://flask.palletsprojects.com}
+
+\bibitem{plotly}
+Plotly Technologies Inc., \emph{Plotly JavaScript Open Source Graphing
+Library}. Available: \url{https://plotly.com/javascript/}
+
+\bibitem{joblib}
+Joblib Developers, \emph{Joblib: running Python functions as pipeline
+jobs}. Available: \url{https://joblib.readthedocs.io}
+
+\end{thebibliography}
+
+\end{document}
