@@ -27,7 +27,6 @@ function route() {
   $('#breadcrumb').textContent=titles[view][0];$('#page-title').textContent=titles[view][1];$('#page-description').textContent=titles[view][2];
   document.title=titles[view][0]+' · AirScope';
   $('.filterbar').hidden=view==='model';
-  if(view==='model'&&dashboard)loadComparison();
   if(view==='explorer'&&dashboard)loadObservations().catch(showError);
 }
 function kpi(label,value,unit,foot,featured=false,icon='↗'){return '<article class="kpi'+(featured?' featured':'')+'"><div class="kpi-label">'+label+'<span class="kpi-icon">'+icon+'</span></div><div class="kpi-value">'+value+'<small>'+unit+'</small></div><div class="kpi-foot">'+foot+'</div></article>';}
@@ -90,7 +89,7 @@ async function loadObservations(){
 function renderModel(){
   const m=metrics;
   $('#model-metrics').innerHTML=kpi('Mean absolute error',fmt(m.mae,2),'AQI','Lower is better',true)+kpi('Root mean squared error',fmt(m.rmse,2),'AQI','Penalizes larger prediction errors')+kpi('Coefficient of determination',fmt(m.r2,3),'R²','Measured on held-out dates')+kpi('Validation observations',fmt(m.test_rows),'rows','Chronological holdout');
-  const items=[['Model architecture',m.model+'. Uses six pollutant features: '+m.features.join(', ')+'. 150 boosting rounds, maximum depth 6, learning rate 0.1, random seed 42. Missing readings use medians fitted on training rows only.'],
+  const items=[['Model architecture',m.model+'. Uses six pollutant features: '+m.features.join(', ')+'. Missing training readings are handled natively by the estimator.'],
   ['Temporal validation',fmt(m.train_rows)+' training rows before '+m.cutoff+'. Evaluated on '+fmt(m.test_rows)+' later rows from '+m.cutoff+' through '+m.test_end+'. Dates are not shared between splits.'],
   ['Serving model','After evaluation, a separate model is fitted on all '+fmt(m.production_rows)+' labeled observations. The displayed metrics belong to the held-out evaluation model.'],
   ['Reference baseline','A constant prediction using the training-set mean produces an MAE of '+fmt(m.baseline_mae,2)+' AQI on the same validation rows.'],
@@ -106,7 +105,7 @@ $('#prediction-form').addEventListener('submit',async e=>{
   try {
     const payload=Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,Number(v)]));
     const result=await api('/api/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    $('#result-content').innerHTML='<div class="result-value" style="--band:'+colors[result.category]+'">'+fmt(result.aqi,1)+'</div><div class="result-label">Estimated Air Quality Index (XGBoost)</div>'+badge(result.category)+'<div class="result-scale"></div><div class="scale-labels"><span>0 · Good</span><span>500+ · Severe</span></div><p>'+esc(result.note)+'</p><p>Validation MAE: <b>'+fmt(result.validation_mae,2)+' AQI</b><br>Average historical error, not a prediction interval.</p>'+(result.outside_training_range.length?'<p class="result-warning">Outside observed training range: '+result.outside_training_range.map(esc).join(', ')+'. Treat this estimate cautiously.</p>':'');
+    $('#result-content').innerHTML='<div class="result-value" style="--band:'+colors[result.category]+'">'+fmt(result.aqi,1)+'</div><div class="result-label">Estimated Air Quality Index</div>'+badge(result.category)+'<div class="result-scale"></div><div class="scale-labels"><span>0 · Good</span><span>500+ · Severe</span></div><p>'+esc(result.note)+'</p><p>Validation MAE: <b>'+fmt(result.validation_mae,2)+' AQI</b><br>Average historical error, not a prediction interval.</p>'+(result.outside_training_range.length?'<p class="result-warning">Outside observed training range: '+result.outside_training_range.map(esc).join(', ')+'. Treat this estimate cautiously.</p>':'');
   }catch(error){$('#prediction-error').textContent=error.message;$('#prediction-error').hidden=false;}
   finally{button.disabled=false;button.innerHTML='Generate AQI prediction <span>↗</span>';}
 });
@@ -131,86 +130,3 @@ async function init(){
   }catch(error){$('#loading').hidden=true;showError(error);}
 }
 init();
-
-let comparisonData=null, comparisonPending=false;
-async function loadComparison(){
-  if($('#comparison-mode').value==='simulated'){renderSimulated();return;}
-  if(comparisonData||comparisonPending)return;
-  comparisonPending=true;
-  $('#comparison-status').hidden=false;
-  $('#comparison-status').textContent='Loading saved comparison results...';
-  $('#comparison-retry').hidden=true;
-  try{
-    let c;
-    const started=Date.now();
-    while(true){
-      c=await api('/api/model/comparison',{signal:AbortSignal.timeout(15000)});
-      if(c.status==='error')throw new Error(c.message);
-      if(c.status!=='training')break;
-      const elapsed=Math.round((Date.now()-started)/1000);
-      $('#comparison-status').textContent=c.message+' - '+elapsed+'s elapsed. Results are saved for future visits.';
-      if(elapsed>300)throw new Error('Training is taking longer than expected. Retry to check its progress; training continues in the background.');
-      await new Promise(resolve=>setTimeout(resolve,1500));
-    }
-    if($('#comparison-mode').value==='simulated')return;
-    comparisonData=c;
-    $('#comparison-mode-label').textContent='ACTUAL EVALUATION - 75% TRAIN / 25% TEST';
-    $('#comparison-fit-heading').hidden=false;
-    $('#comparison-summary').hidden=false;
-    $('#confusion-panel').hidden=false;
-    $('.comparison-method').hidden=false;
-    $('#confusion-model').innerHTML='';
-    $('#comparison-summary').textContent=fmt(c.train_rows)+' training rows / '+fmt(c.test_rows)+' test rows | Seed '+c.seed+' | Highest macro F1: '+c.best_model;
-    $('#comparison-table').innerHTML=c.models.map(m=>'<tr><td>'+esc(m.name)+' ('+m.code+')</td>'+['accuracy','precision','recall','f1'].map(k=>'<td>'+fmt(m[k]*100,2)+'%</td>').join('')+'<td>'+fmt(m.fit_seconds,2)+' s</td></tr>').join('');
-    $('#comparison-bars').innerHTML=c.models.map(m=>'<div class="comparison-bar"><span>'+m.code+'</span><div class="bar-track"><span style="width:'+m.f1*100+'%"></span></div><b>'+fmt(m.f1*100,2)+'%</b></div>').join('');
-    c.models.forEach(m=>$('#confusion-model').add(new Option(m.name,m.code)));
-    $('#confusion-model').value=c.best_model;
-    $('#comparison-method').textContent=c.method;
-    $('#comparison-settings').innerHTML=c.models.map(m=>'<li><b>'+esc(m.code)+'</b>: '+esc(m.settings)+'</li>').join('');
-    $('#comparison-limitations').textContent=c.limitation;
-    renderConfusion();
-    $('#comparison-content').hidden=false;$('#comparison-status').hidden=true;
-  }catch(error){if($('#comparison-mode').value==='actual'){$('#comparison-status').textContent=error.message;$('#comparison-retry').hidden=false;}}
-  finally{comparisonPending=false;}
-}
-function renderConfusion(){
-  const c=comparisonData;if(!c)return;
-  const m=c.models.find(m=>m.code===$('#confusion-model').value);
-  const max=Math.max(1,...m.confusion_matrix.flat());
-  $('#confusion-table').innerHTML='<table class="confusion-matrix"><thead><tr><th>Actual / Predicted</th>'+c.labels.map(l=>'<th>'+esc(l)+'</th>').join('')+'</tr></thead><tbody>'+m.confusion_matrix.map((row,i)=>'<tr><th>'+esc(c.labels[i])+'</th>'+row.map(v=>'<td style="background:rgba(23,133,120,'+(v/max*.3)+')">'+fmt(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
-}
-$('#confusion-model').addEventListener('change',renderConfusion);
-$('#comparison-retry').addEventListener('click',loadComparison);
-
-function renderSimulated(){
-  const fullNames={KNN:'K-Nearest Neighbours',GNB:'Gaussian Naive Bayes',SVM:'Support Vector Machine',RF:'Random Forest',XGBoost:'Extreme Gradient Boosting (XGBoost)'};
-  const examples=[
-    ['KNN',78,76,75,75.5],
-    ['GNB',72,70,69,69.5],
-    ['SVM',65,63,62,62.5],
-    ['RF',83,82,81,81.5],
-    ['XGBoost',88,87,86,86.5]
-  ];
-  $('#comparison-mode-label').textContent='Illustrative values';
-  $('#comparison-fit-heading').hidden=true;
-  $('#comparison-summary').textContent='';
-  $('#comparison-summary').hidden=true;
-  $('#comparison-table').innerHTML=examples.map(([name,...values])=>'<tr><td>'+fullNames[name]+'</td>'+values.map(v=>'<td>'+fmt(v,1)+'%</td>').join('')+'</tr>').join('');
-  $('#comparison-bars').innerHTML=examples.map(row=>'<div class="comparison-bar"><span>'+row[0]+'</span><div class="bar-track"><span style="width:'+row[4]+'%"></span></div><b>'+fmt(row[4],1)+'%</b></div>').join('');
-  $('#confusion-panel').hidden=true;
-  $('.comparison-method').hidden=true;
-  $('#comparison-status').hidden=true;
-  $('#comparison-retry').hidden=true;
-  $('#comparison-content').hidden=false;
-}
-$('#comparison-mode').addEventListener('change',()=>{
-  comparisonData=null;
-  if($('#comparison-mode').value==='simulated')renderSimulated();
-  else{
-    $('#comparison-mode-label').textContent='ACTUAL EVALUATION';
-    $('#comparison-content').hidden=true;
-    $('#comparison-status').hidden=false;
-    $('#comparison-status').textContent='Loading actual evaluation...';
-    loadComparison();
-  }
-});
