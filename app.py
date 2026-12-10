@@ -2,14 +2,16 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
-import io
+from comparison import Comparison
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
-from sklearn.ensemble import HistGradientBoostingRegressor
+from xgboost import XGBRegressor
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import make_pipeline
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from threadpoolctl import threadpool_limits
 
@@ -38,6 +40,7 @@ class PredictionInput(BaseModel):
 
 class AirData:
     def __init__(self):
+        self.comparison = Comparison()
         self.df = pd.read_csv(ROOT / "city_day.csv")
         self.df["Year"] = self.df.Date.str[:4].astype(int)
         self.cities = sorted(self.df.City.unique().tolist())
@@ -48,8 +51,10 @@ class AirData:
         train = labeled[labeled.Date < cutoff]
         test = labeled[labeled.Date >= cutoff]
         def estimator():
-            return HistGradientBoostingRegressor(max_iter=180, max_leaf_nodes=25,
-                learning_rate=.08, l2_regularization=2, early_stopping=False, random_state=42)
+            return make_pipeline(SimpleImputer(strategy="median"),
+                XGBRegressor(n_estimators=150, max_depth=6, learning_rate=.1,
+                    objective="reg:squarederror", tree_method="hist",
+                    random_state=42, n_jobs=2))
         with threadpool_limits(limits=2):
             evaluation = estimator().fit(train[FEATURES], train.AQI)
             predicted = np.maximum(0, evaluation.predict(test[FEATURES]))
@@ -59,11 +64,11 @@ class AirData:
                 "r2": number(r2_score(test.AQI, predicted), 4),
                 "train_rows": len(train), "test_rows": len(test),
                 "cutoff": cutoff, "test_end": test.Date.max(),
-                "model": "Histogram gradient boosting",
+                "model": "XGBoost regression",
                 "features": FEATURES, "production_rows": len(labeled),
                 "baseline_mae": number(mean_absolute_error(test.AQI, np.repeat(train.AQI.mean(), len(test))), 2),
                 "method": "Chronological holdout. All cities on a given date stay in the same split. Serving model is refit on all labeled historical rows.",
-                "limitations": "Estimates AQI from pollutant concentrations, not future weather or air quality. Historical validation does not establish present-day accuracy. Missing training values are handled by the model."
+                "limitations": "Estimates AQI from pollutant concentrations, not future weather or air quality. Historical validation does not establish present-day accuracy. Missing features are filled using medians fitted only on the corresponding training rows."
             }
             self.model = estimator().fit(labeled[FEATURES], labeled.AQI)
         self.ranges = {f: {"min": number(labeled[f].min(), 2), "max": number(labeled[f].max(), 2)} for f in FEATURES}
@@ -136,6 +141,14 @@ def dashboard(city: str | None = None, year: int | None = None):
 def model():
     return app.state.air.metrics
 
+@app.get("/api/model/comparison")
+def model_comparison():
+    air = app.state.air
+    try:
+        return air.comparison.get(air.df, FEATURES, BANDS)
+    except ImportError as exc:
+        raise HTTPException(503, "Comparison dependencies missing. Install requirements.txt and restart.") from exc
+
 @app.post("/api/predict")
 def predict(payload: PredictionInput):
     air = app.state.air
@@ -145,6 +158,7 @@ def predict(payload: PredictionInput):
         estimate = round(max(0.0, float(air.model.predict(frame)[0])), 1)
     outside = [f for f in FEATURES if values[f] < air.ranges[f]["min"] or values[f] > air.ranges[f]["max"]]
     return {"aqi": estimate, "category": category(estimate), "inputs": values,
+            "model": air.metrics["model"],
             "validation_mae": air.metrics["mae"], "outside_training_range": outside,
             "note": "Historical model estimate from supplied readings; not an official AQI calculation or a future forecast."}
 
